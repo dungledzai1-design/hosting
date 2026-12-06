@@ -672,6 +672,7 @@ local Config = {
         MenuTransparency = 0.08,
         Theme = "Xanh Dương", -- Màu menu: Xanh Dương | Đỏ | Đen | Trắng
         LagReduce = false, -- Giảm Lag Cực Mạnh (FPS Boost siêu vip)
+        Music = true, -- Nhạc Hoa Cỏ Lau tự phát từ SoundCloud (tắt trong menu ESP)
     },
 }
 
@@ -3817,6 +3818,242 @@ local function lagDisable()
     end
 end
 
+-- ============================================================
+-- NHẠC "HOA CỎ LAU" TỪ SOUNDCLOUD — tự phát, nút tắt, hết bài tự chuyển
+-- (API đã kiểm chứng: scrape client_id -> resolve track -> stream MP3)
+-- ============================================================
+local HttpService = game:GetService("HttpService")
+local SoundService = game:GetService("SoundService")
+
+-- Tìm hàm HTTP của executor (request / http_request / syn / http / fluxus)
+local requestFn: any = nil
+do
+    if type(request) == "function" then requestFn = request end
+    if not requestFn and type(http_request) == "function" then requestFn = http_request end
+    if not requestFn and type(syn) == "table" and type(syn.request) == "function" then requestFn = syn.request end
+    if not requestFn and type(http) == "table" and type(http.request) == "function" then requestFn = http.request end
+    if not requestFn and type(fluxus) == "table" and type(fluxus.request) == "function" then requestFn = fluxus.request end
+end
+
+local function httpGetText(url: string): (boolean, string)
+    if requestFn then
+        local ok, res = pcall(requestFn, { Url = url, Method = "GET", Headers = { ["User-Agent"] = "Mozilla/5.0 (DungLeScript)" } })
+        if ok and type(res) == "table" and type(res.Body) == "string" then
+            return true, res.Body
+        end
+        if ok and type(res) == "string" then
+            return true, res
+        end
+    end
+    local ok2, body = pcall(function() return game:HttpGet(url) end)
+    if ok2 and type(body) == "string" and #body > 0 then
+        return true, body
+    end
+    return false, ""
+end
+
+local function jsonDecode(s: string): any
+    local ok, data = pcall(function() return HttpService:JSONDecode(s) end)
+    if ok then return data end
+    return nil
+end
+
+-- client_id: tự scrape mới từ asset JS của SoundCloud, có ID dự phòng đã kiểm chứng
+local ClientIdCache: string? = "EIaYzZALUWVfppZ7Y5MXb70vtNM4b2D3"
+
+local function getClientId(): string?
+    local ok, html = httpGetText("https://soundcloud.com/")
+    if ok and #html > 1000 then
+        local assets: { string } = {}
+        for url in html:gmatch("https://a%-v2%.sndcdn%.com/assets/[%w%-]+%.js") do
+            table.insert(assets, url)
+        end
+        table.sort(assets, function(a: string, b: string) return #a < #b end)
+        for i = 1, math.min(#assets, 10) do
+            local ok2, js = httpGetText(assets[i])
+            if ok2 and #js > 100 then
+                local cid = js:match('"client_id"%s*:%s*"([%w]+)"')
+                if cid and #cid >= 20 then
+                    ClientIdCache = cid
+                    return cid
+                end
+            end
+        end
+    end
+    return ClientIdCache
+end
+
+-- Gọi API SoundCloud (tự đổi host + thử lại khi bị chặn/rate-limit)
+local function scApi(path: string): any
+    local sep = (path:find("?", 1, true) ~= nil) and "&" or "?"
+    for _ = 1, 3 do
+        local cid = ClientIdCache or getClientId()
+        if cid then
+            for _, host in ipairs({ "https://api.soundcloud.com", "https://api-v2.soundcloud.com" }) do
+                local ok, body = httpGetText(host .. path .. sep .. "client_id=" .. tostring(cid))
+                if ok and #body > 2 then
+                    local data = jsonDecode(body)
+                    if type(data) == "table" and data.status == nil and data.errors == nil then
+                        return data
+                    end
+                end
+            end
+        end
+        task.wait(2)
+    end
+    return nil
+end
+
+-- Hàng đợi nhạc + danh sách bài đã phát (tránh lặp)
+local MusicQueue: { { id: number, title: string, artist: string } } = {}
+local MusicSeen: { [number]: boolean } = {}
+local MusicIndex = 0
+local MusicRunning = false
+local MusicBusy = false
+local MusicUnsupported = false
+local MusicStatusText = "♪ Nhạc Hoa Cỏ Lau (SoundCloud)"
+local MusicStatusBind: ((string) -> ())? = nil
+
+local function setMusicStatus(t: string)
+    MusicStatusText = t
+    if MusicStatusBind then
+        MusicStatusBind(t)
+    end
+end
+
+local function truncText(s: string, n: number): string
+    if #s <= n then return s end
+    return s:sub(1, math.max(n - 3, 1)) .. "..."
+end
+
+local function pushTrack(id: number?, title: any, artist: any)
+    if type(id) ~= "number" or MusicSeen[id] then return end
+    MusicSeen[id] = true
+    table.insert(MusicQueue, { id = id, title = tostring(title or "Hoa Cỏ Lau"), artist = tostring(artist or "SoundCloud") })
+end
+
+-- 3 bài "Hoa Cỏ Lau" gốc đã kiểm chứng ID thật trên SoundCloud
+pushTrack(1814151624, "Hoa Cỏ Lau - AnhVu x Thazh Remix", "Nguyễn Anh Vũ")
+pushTrack(1501532491, "Hoa Cỏ Lau", "Phong Max")
+pushTrack(1591608487, "VietMix 2023 - Hoa Cỏ Lau Remix", "Trunq Kien")
+
+-- Hết bài trong hàng đợi -> tự tìm thêm qua API tìm kiếm SoundCloud
+local function fetchMoreTracks(): boolean
+    local data = scApi("/search/tracks?q=" .. HttpService:UrlEncode("hoa cỏ lau") .. "&limit=12")
+    if type(data) == "table" and type(data.collection) == "table" then
+        for _, it in ipairs(data.collection) do
+            if type(it) == "table" and type(it.id) == "number" and type(it.duration) == "number" and it.duration >= 45000 then
+                pushTrack(it.id, it.title, type(it.user) == "table" and it.user.username)
+            end
+        end
+    end
+    return #MusicQueue > 0
+end
+
+local MusicSound = Instance.new("Sound")
+MusicSound.Name = "DungLe_HoaCoLau"
+MusicSound.Volume = 0.45
+MusicSound.Looped = false
+MusicSound.Parent = SoundService
+Session.Track(MusicSound)
+
+-- Tải + phát 1 bài: lấy metadata -> stream progressive -> MP3 -> getcustomasset
+local MusicFileNo = 0
+local MusicLastPath: string? = nil
+
+local function playTrack(entry): boolean
+    if type(writefile) ~= "function" or type(getcustomasset) ~= "function" then
+        MusicUnsupported = true
+        setMusicStatus("⚠ Executor cần writefile + getcustomasset để phát nhạc")
+        return false
+    end
+    local meta = scApi("/tracks/" .. tostring(entry.id))
+    if not (type(meta) == "table" and type(meta.media) == "table" and type(meta.media.transcodings) == "table") then
+        return false
+    end
+    local progUrl: string? = nil
+    for _, tr in ipairs(meta.media.transcodings) do
+        if type(tr) == "table" and type(tr.url) == "string" and type(tr.format) == "table" and tr.format.protocol == "progressive" then
+            progUrl = tr.url
+        end
+    end
+    if not progUrl then return false end
+    local ok, body = httpGetText(progUrl .. ((progUrl:find("?", 1, true) ~= nil) and "&" or "?") .. "client_id=" .. tostring(ClientIdCache))
+    if not ok then return false end
+    local cdn = jsonDecode(body)
+    if not (type(cdn) == "table" and type(cdn.url) == "string") then return false end
+    local okMp3, mp3 = httpGetText(cdn.url)
+    if not okMp3 or #mp3 < 20000 then return false end
+    MusicFileNo += 1
+    local path = "dungle_hoacolau_" .. tostring(MusicFileNo) .. ".mp3"
+    if not pcall(writefile, path, mp3) then return false end
+    local okAsset, assetId = pcall(getcustomasset, path)
+    if not (okAsset and type(assetId) == "string" and #assetId > 0) then return false end
+    MusicLastPath = path
+    MusicSound.SoundId = assetId
+    MusicSound:Play()
+    return true
+end
+
+local function musicLoop()
+    if MusicBusy then return end
+    MusicBusy = true
+    setMusicStatus("♪ Đang kết nối SoundCloud...")
+    if not getClientId() then
+        setMusicStatus("⚠ Lỗi SoundCloud (client_id), thử lại sau")
+        MusicRunning = false
+        MusicBusy = false
+        return
+    end
+    local fails = 0
+    while MusicRunning and Session.IsAlive() do
+        if MusicUnsupported then break end
+        if MusicIndex >= #MusicQueue then
+            setMusicStatus("♪ Đang tìm thêm bài từ SoundCloud...")
+            fetchMoreTracks()
+        end
+        if MusicIndex >= #MusicQueue then
+            MusicIndex = 0
+        end
+        MusicIndex += 1
+        local entry = MusicQueue[MusicIndex]
+        if entry then
+            setMusicStatus("♪ Đang tải: " .. truncText(entry.title, 42))
+            local ok = playTrack(entry)
+            if ok then
+                fails = 0
+                setMusicStatus("♪ " .. truncText(entry.title, 34) .. " · " .. truncText(entry.artist, 18))
+                -- chờ phát hết bài (hoặc tới khi user tắt nhạc)
+                local deadline = os.clock() + 6000
+                while MusicRunning and Session.IsAlive() and MusicSound.IsPlaying and os.clock() < deadline do
+                    task.wait(0.5)
+                end
+                pcall(function() MusicSound:Stop() end)
+                if type(delfile) == "function" and MusicLastPath then
+                    pcall(delfile, MusicLastPath)
+                    MusicLastPath = nil
+                end
+                task.wait(0.3)
+            else
+                fails += 1
+                if fails >= 5 then
+                    setMusicStatus("⚠ SoundCloud đang chặn/lỗi, chờ 30s rồi thử lại...")
+                    task.wait(30)
+                    fails = 0
+                else
+                    setMusicStatus("♪ Bỏ qua bài lỗi, tự chuyển bài...")
+                    task.wait(1.5)
+                end
+            end
+        end
+    end
+    if MusicRunning then
+        setMusicStatus("♪ Nhạc đã dừng")
+    end
+    MusicRunning = false
+    MusicBusy = false
+end
+
 -- Nạp nội dung Trang 2: ESP (hiệu ứng người chơi + điều khiển gọn)
 local espLeft = makeColumnCard(EspPage, 0, "Hiệu Ứng Người Chơi")
 addToggle(espLeft, "ESP Người Chơi", function() return Config.ESP.Enabled end, function(v) Config.ESP.Enabled = v end)
@@ -3844,6 +4081,38 @@ addToggle(espRight, "Giảm Lag Cực Mạnh", function() return Config.Settings
         lagDisable()
     end
 end)
+addToggle(espRight, "Nhạc Hoa Cỏ Lau", function() return Config.Settings.Music end, function(v)
+    Config.Settings.Music = v
+    MusicRunning = v
+    if v then
+        task.spawn(musicLoop)
+    else
+        pcall(function() MusicSound:Stop() end)
+        setMusicStatus("♪ Đã tắt nhạc")
+    end
+end)
+
+-- Nhãn trạng thái nhạc: hiện bài đang phát
+local MusicStatusLbl = Instance.new("TextLabel")
+MusicStatusLbl.Size = UDim2.new(1, 0, 0, 16)
+MusicStatusLbl.BackgroundTransparency = 1
+MusicStatusLbl.Font = Enum.Font.Gotham
+MusicStatusLbl.TextSize = 9
+MusicStatusLbl.TextColor3 = THEME.TextMuted
+MusicStatusLbl.TextXAlignment = Enum.TextXAlignment.Left
+MusicStatusLbl.TextTruncate = Enum.TextTruncate.AtEnd
+MusicStatusLbl.Text = MusicStatusText
+MusicStatusLbl.Parent = espRight
+bindCol(MusicStatusLbl, "TextColor3", "TextMuted")
+MusicStatusBind = function(t: string)
+    MusicStatusLbl.Text = t
+end
+
+-- Tự động phát nhạc ngay khi chạy script
+if Config.Settings.Music then
+    MusicRunning = true
+    task.spawn(musicLoop)
+end
 addCycle(espRight, "Màu Menu", { "Xanh Dương", "Đỏ", "Đen", "Trắng" }, function() return Config.Settings.Theme end, function(v) applyTheme(v) end)
 addKeybind(espRight, "Phím Mở Menu", function() return Config.Settings.MenuKey end, function(k) Config.Settings.MenuKey = k; MenuKeyLbl.Text = formatBind(k) .. " · F6: Ẩn Menu" end)
 
