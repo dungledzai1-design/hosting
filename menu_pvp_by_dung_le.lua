@@ -2,11 +2,12 @@
 --[[
     MENU PVP BY DŨNG LÊ — Blox Fruits
     Bản quyền / ghi công theo yêu cầu: Dũng Lê
-    Compact Obsidian Tactical UI | Multi-Channel MovesetV2 & Classic Skill Hooks
+    Giao diện Obsidian gọn nhẹ | Silent Aim đa kênh MovesetV2 & Kỹ năng Classic
+    100% Tiếng Việt | Đổi màu menu: Đỏ / Đen / Trắng / Xanh Dương | Loading chibi anime + tiếng mèo meo
 ]]
 
 -- ============================================================================
--- 1. SERVICES, STATE & LIFECYCLE
+-- 1. DỊCH VỤ, TRẠNG THÁI & VÒNG ĐỜI SCRIPT
 -- ============================================================================
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -130,7 +131,271 @@ local function getUiParent(): Instance
 end
 
 -- ============================================================================
--- 2. CONFIGURATION
+-- 1.5. HIỆU ỨNG LOADING + CHIBI ANIME + TIẾNG MÈO MEO (BY DŨNG LÊ)
+-- ============================================================================
+-- Âm thanh "meo meo" cho nút bấm: thử tải tiếng mèo thật từ kho âm thanh,
+-- nếu không tải được thì dùng tiếng "meo-meo" cao tự chế (luôn có tiếng).
+local SoundHost = Instance.new("ScreenGui")
+SoundHost.Name = "DungLe_MeoMeoSound"
+SoundHost.ResetOnSpawn = false
+SoundHost.DisplayOrder = 0
+SoundHost.Parent = getUiParent()
+Session.Track(SoundHost)
+
+local MeowSound = Instance.new("Sound")
+MeowSound.Name = "MeoMeo"
+MeowSound.Volume = 0.35
+MeowSound.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+MeowSound.PlaybackSpeed = 1.4
+MeowSound.Parent = SoundHost
+
+-- Danh sách ứng viên tiếng mèo meo (dùng cái đầu tiên tải được)
+local MeowCandidates = { 7148585764, 7692277716, 12221967 }
+task.spawn(function()
+    for _, id in ipairs(MeowCandidates) do
+        local s = Instance.new("Sound")
+        s.SoundId = "rbxassetid://" .. tostring(id)
+        s.Volume = 0
+        s.Parent = SoundHost
+        task.wait(0.45)
+        local okLoad = pcall(function() return s.IsLoaded and s.TimeLength end)
+        if okLoad and s.IsLoaded and s.TimeLength > 0.05 then
+            MeowSound.SoundId = s.SoundId
+            pcall(function() s:Destroy() end)
+            break
+        end
+        pcall(function() s:Destroy() end)
+    end
+end)
+
+-- Bấm nút là nghe "meo meo" ~
+local function playMeow()
+    pcall(function()
+        MeowSound.TimePosition = 0
+        if (MeowSound.TimeLength or 0) > 1 then
+            MeowSound.PlaybackSpeed = 0.95 + math.random() * 0.2
+            MeowSound:Play()
+        else
+            -- Tiếng "meo meo" 2 nốt cho dễ thương
+            MeowSound.PlaybackSpeed = 1.3 + math.random() * 0.2
+            MeowSound:Play()
+            task.delay(0.13, function()
+                pcall(function()
+                    MeowSound.PlaybackSpeed = 1.55 + math.random() * 0.2
+                    MeowSound.TimePosition = 0
+                    MeowSound:Play()
+                end)
+            end)
+        end
+    end)
+end
+
+-- Vẽ chibi anime nam cute có tai mèo (vector 100%, siêu nhẹ không cần tải ảnh)
+local function buildChibi(parent: Instance, size: number, withCatEars: boolean?): Frame
+    local box = Instance.new("Frame")
+    box.Name = "ChibiAnimeBoy"
+    box.Size = UDim2.fromOffset(size, size)
+    box.BackgroundTransparency = 1
+    box.Parent = parent
+    local s = size / 100
+    local function px(v: number): number
+        return math.max(math.floor(v * s + 0.5), 1)
+    end
+    local HAIR = Color3.fromRGB(59, 66, 101)
+    local SKIN = Color3.fromRGB(255, 223, 201)
+    local EYE = Color3.fromRGB(42, 48, 72)
+    local BLUSH = Color3.fromRGB(255, 161, 161)
+    local MOUTH = Color3.fromRGB(201, 106, 106)
+    local PINK = Color3.fromRGB(255, 183, 192)
+    local function piece(name: string, x: number, y: number, w: number, h: number, col: Color3, radius: number, rot: number?, trans: number?): Frame
+        local f = Instance.new("Frame")
+        f.Name = name
+        f.Position = UDim2.fromOffset(px(x), px(y))
+        f.Size = UDim2.fromOffset(px(w), px(h))
+        f.BackgroundColor3 = col
+        f.BackgroundTransparency = trans or 0
+        f.BorderSizePixel = 0
+        f.Rotation = rot or 0
+        f.Parent = box
+        local c = Instance.new("UICorner")
+        c.CornerRadius = UDim.new(0, px(radius))
+        c.Parent = f
+        return f
+    end
+    if withCatEars then
+        piece("TaiTrai", 18, 4, 22, 22, HAIR, 7, -20)
+        piece("TaiPhai", 60, 4, 22, 22, HAIR, 7, 20)
+        piece("TaiTraiTrong", 25, 10, 10, 10, PINK, 4, -20)
+        piece("TaiPhaiTrong", 65, 10, 10, 10, PINK, 4, 20)
+    end
+    piece("OngToc", 47, 10, 6, 16, HAIR, 3, 12) -- cọng tóc xoáy
+    piece("TocSau", 10, 12, 80, 74, HAIR, 26)
+    piece("Mat", 22, 36, 56, 48, SKIN, 18)
+    piece("BangToc", 18, 26, 64, 22, HAIR, 12)
+    piece("MaiTrai", 16, 46, 9, 24, HAIR, 4)
+    piece("MaiPhai", 75, 46, 9, 24, HAIR, 4)
+    piece("MatTrai", 33, 50, 12, 13, EYE, 5)
+    piece("SangMatTrai", 35, 52, 5, 5, Color3.fromRGB(255, 255, 255), 2)
+    piece("MatPhai", 55, 50, 12, 13, EYE, 5)
+    piece("SangMatPhai", 57, 52, 5, 5, Color3.fromRGB(255, 255, 255), 2)
+    piece("HongTrai", 26, 64, 9, 5, BLUSH, 3, 0, 0.3)
+    piece("HongPhai", 65, 64, 9, 5, BLUSH, 3, 0, 0.3)
+    piece("Mieng", 46, 68, 8, 4, MOUTH, 2)
+    return box
+end
+
+-- Màn hình loading "DŨNG LÊ CUTE MEO MEO 2K11 SIU WUYP"
+local LoadingGui = Instance.new("ScreenGui")
+LoadingGui.Name = "DungLe_CuteLoading"
+LoadingGui.ResetOnSpawn = false
+LoadingGui.IgnoreGuiInset = true
+LoadingGui.DisplayOrder = 999
+LoadingGui.Parent = getUiParent()
+Session.Track(LoadingGui)
+
+local LoadBg = Instance.new("Frame")
+LoadBg.Size = UDim2.fromScale(1, 1)
+LoadBg.BackgroundColor3 = Color3.fromRGB(8, 10, 16)
+LoadBg.BorderSizePixel = 0
+LoadBg.Parent = LoadingGui
+
+local LoadCard = Instance.new("Frame")
+LoadCard.AnchorPoint = Vector2.new(0.5, 0.5)
+LoadCard.Position = UDim2.fromScale(0.5, 0.5)
+LoadCard.Size = UDim2.fromOffset(350, 232)
+LoadCard.BackgroundColor3 = Color3.fromRGB(15, 19, 27)
+LoadCard.BorderSizePixel = 0
+LoadCard.Parent = LoadBg
+do
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 14)
+    c.Parent = LoadCard
+    local st = Instance.new("UIStroke")
+    st.Color = Color3.fromRGB(56, 189, 248)
+    st.Thickness = 1.5
+    st.Transparency = 0.25
+    st.Parent = LoadCard
+end
+
+local ChibiHost = Instance.new("Frame")
+ChibiHost.AnchorPoint = Vector2.new(0.5, 0)
+ChibiHost.Position = UDim2.new(0.5, 0, 0, 12)
+ChibiHost.Size = UDim2.fromOffset(100, 100)
+ChibiHost.BackgroundTransparency = 1
+ChibiHost.Parent = LoadCard
+buildChibi(ChibiHost, 100, true)
+
+local LoadTitle = Instance.new("TextLabel")
+LoadTitle.BackgroundTransparency = 1
+LoadTitle.Position = UDim2.new(0, 12, 0, 116)
+LoadTitle.Size = UDim2.new(1, -24, 0, 30)
+LoadTitle.Font = Enum.Font.GothamBold
+LoadTitle.TextSize = 17
+LoadTitle.TextColor3 = Color3.fromRGB(56, 189, 248)
+LoadTitle.TextWrapped = true
+LoadTitle.Text = "DŨNG LÊ CUTE MEO MEO 2K11 SIU WUYP"
+LoadTitle.Parent = LoadCard
+
+local LoadSub = Instance.new("TextLabel")
+LoadSub.BackgroundTransparency = 1
+LoadSub.Position = UDim2.new(0, 12, 0, 148)
+LoadSub.Size = UDim2.new(1, -24, 0, 14)
+LoadSub.Font = Enum.Font.GothamMedium
+LoadSub.TextSize = 11
+LoadSub.TextColor3 = Color3.fromRGB(148, 163, 184)
+LoadSub.Text = "Đang tải Menu PvP by DŨNG LÊ... meo meo~"
+LoadSub.Parent = LoadCard
+
+local LoadStatus = Instance.new("TextLabel")
+LoadStatus.BackgroundTransparency = 1
+LoadStatus.Position = UDim2.new(0, 12, 0, 164)
+LoadStatus.Size = UDim2.new(1, -24, 0, 14)
+LoadStatus.Font = Enum.Font.Gotham
+LoadStatus.TextSize = 10
+LoadStatus.TextColor3 = Color3.fromRGB(34, 211, 238)
+LoadStatus.Text = "Chuẩn bị... meo~"
+LoadStatus.Parent = LoadCard
+
+local LoadBarBg = Instance.new("Frame")
+LoadBarBg.Position = UDim2.new(0, 16, 0, 188)
+LoadBarBg.Size = UDim2.new(1, -32, 0, 10)
+LoadBarBg.BackgroundColor3 = Color3.fromRGB(24, 30, 42)
+LoadBarBg.BorderSizePixel = 0
+LoadBarBg.Parent = LoadCard
+do
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(1, 0)
+    c.Parent = LoadBarBg
+end
+
+local LoadBarFill = Instance.new("Frame")
+LoadBarFill.Size = UDim2.fromScale(0, 1)
+LoadBarFill.BackgroundColor3 = Color3.fromRGB(56, 189, 248)
+LoadBarFill.BorderSizePixel = 0
+LoadBarFill.Parent = LoadBarBg
+do
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(1, 0)
+    c.Parent = LoadBarFill
+end
+
+local LoadPct = Instance.new("TextLabel")
+LoadPct.BackgroundTransparency = 1
+LoadPct.Position = UDim2.new(0, 16, 0, 200)
+LoadPct.Size = UDim2.new(1, -32, 0, 14)
+LoadPct.Font = Enum.Font.GothamBold
+LoadPct.TextSize = 10
+LoadPct.TextColor3 = Color3.fromRGB(148, 163, 184)
+LoadPct.Text = "0%"
+LoadPct.Parent = LoadCard
+
+local LoadCopy = Instance.new("TextLabel")
+LoadCopy.BackgroundTransparency = 1
+LoadCopy.AnchorPoint = Vector2.new(0.5, 1)
+LoadCopy.Position = UDim2.new(0.5, 0, 1, -6)
+LoadCopy.Size = UDim2.fromOffset(300, 12)
+LoadCopy.Font = Enum.Font.GothamBold
+LoadCopy.TextSize = 9
+LoadCopy.TextColor3 = Color3.fromRGB(148, 163, 184)
+LoadCopy.Text = "© Bản Quyền: DŨNG LÊ — vừa nhẹ, vừa ngon, vừa xịn"
+LoadCopy.Parent = LoadCard
+
+task.spawn(function()
+    local steps = {
+        "Đang gọi hồn mèo meo... meo~",
+        "Đang nạp hệ thống Silent Aim ẩn...",
+        "Đang vẽ vòng FOV + dự đoán 3D X/Y/Z...",
+        "Đang chỉnh tai mèo cho xinh... gần xong rồi!",
+    }
+    local total, done = 46, 0
+    playMeow()
+    for i = 1, total do
+        if not Session.IsAlive() then return end
+        done = i
+        local pct = math.floor(i / total * 100 + 0.5)
+        LoadBarFill.Size = UDim2.fromScale(i / total, 1)
+        LoadPct.Text = tostring(pct) .. "%"
+        local stIdx = math.clamp(math.floor((i - 1) / (total / #steps)) + 1, 1, #steps)
+        LoadStatus.Text = steps[stIdx]
+        task.wait(0.07)
+    end
+    LoadPct.Text = "100%"
+    LoadStatus.Text = "Xong rồi! Chúc bạn PvP vui vẻ ~ meo meo"
+    playMeow()
+    task.wait(0.5)
+    local tw = TweenService:Create(LoadBg, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { BackgroundTransparency = 1 })
+    tw:Play()
+    tw.Completed:Wait()
+    pcall(function() LoadingGui:Destroy() end)
+end)
+
+Session.OnStop(function()
+    pcall(function() LoadingGui:Destroy() end)
+    pcall(function() SoundHost:Destroy() end)
+end)
+
+-- ============================================================================
+-- 2. CẤU HÌNH
 -- ============================================================================
 export type BindValue = Enum.KeyCode | Enum.UserInputType
 
@@ -138,7 +403,7 @@ local Config = {
     Silent = {
         Enabled = true,
         Key = Enum.KeyCode.Unknown :: BindValue, -- None needed (Always active by default)
-        Mode = "Always", -- Always | Hold | Toggle
+        Mode = "Luôn Bật", -- Luôn Bật | Giữ Phím | Bật/Tắt
         FocusOne = false, -- When ON, locks exclusively onto one chosen/pinned enemy
         FocusKey = Enum.KeyCode.U :: BindValue, -- Unused by Blox Fruits (avoids E/J/R/T/Y/G/Q ability keys)
         SafeInteract = true, -- Yields to NPCs, Fruits, ClickDetectors, Prompts & UI
@@ -146,8 +411,8 @@ local Config = {
         ApplySkills = true, -- Fruit / Sword / Melee MovesetV2 & Classic skills
         ApplyGunsM1 = true, -- Gun shots & M1 projectiles
         AutoFaceCast = false, -- Optional yaw snap on skill keys (keep off for free movement)
-        TargetPart = "Chest", -- Chest | RootPart | Closest Body (never Head)
-        Priority = "Crosshair", -- Crosshair | Closest | Lowest HP
+        TargetPart = "Ngực", -- Ngực | RootPart | Thân Gần Nhất (không bao giờ Head)
+        Priority = "Tâm Ngắm", -- Tâm Ngắm | Gần Nhất | Máu Thấp Nhất
         MaxDistance = 1500,
         UseFOV = false, -- Locks players in view / close combat immediately without needing a key or tight FOV
         FOV = 340,
@@ -172,7 +437,7 @@ local Config = {
     },
     ESP = {
         Enabled = true,
-        Box = "Corner", -- Off | 2D | Corner
+        Box = "Góc", -- Tắt | 2D | Góc
         Highlights = false,
         Skeleton = false,
         Tracers = false,
@@ -184,7 +449,7 @@ local Config = {
         HealthBar = true,
         HealthText = true,
         Distance = true,
-        BountyStatus = true, -- Shows Bounty/Honor + [SAFE] / [KEN x/y]
+        BountyStatus = true, -- Hiện Tiền Treo/Danh dự + [AN TOÀN] / [KEN x/y]
         WeaponFruit = true, -- Shows active Tool / DevilFruit
         EnemyColor = Color3.fromRGB(239, 68, 68),
         AllyColor = Color3.fromRGB(34, 197, 94),
@@ -195,6 +460,7 @@ local Config = {
         MenuKey = Enum.KeyCode.RightControl :: BindValue,
         FontSize = 13,
         MenuTransparency = 0.08,
+        Theme = "Xanh Dương", -- Màu menu: Xanh Dương | Đỏ | Đen | Trắng
     },
 }
 
@@ -216,9 +482,9 @@ local function isSilentModeActive(): boolean
         return false
     end
     local mode = Config.Silent.Mode
-    if mode == "Always" then
+    if mode == "Luôn Bật" then
         return true
-    elseif mode == "Toggle" then
+    elseif mode == "Bật/Tắt" then
         local b = Config.Silent.Key
         if typeof(b) ~= "EnumItem" or b == Enum.KeyCode.Unknown then
             return true
@@ -229,7 +495,7 @@ local function isSilentModeActive(): boolean
 end
 
 -- ============================================================================
--- 3. BLOX FRUITS DATA, TEAM/ALLY CHECK & 3D (X, Y, Z) PREDICTOR
+-- 3. DỮ LIỆU BLOX FRUITS, KIỂM TRA ĐỒNG ĐỘI & DỰ ĐOÁN 3D (X, Y, Z)
 -- ============================================================================
 local AllianceUtil: any = nil
 local WeaponDataMod: any = nil
@@ -1130,7 +1396,7 @@ function BF.PredictPosition3D(player: Player, model: Model, aimPart: BasePart, o
 end
 
 -- ============================================================================
--- 4. SHARED HOOK STATE & MULTI-CHANNEL SILENT AIM HOOKS
+-- 4. TRẠNG THÁI HOOK & SILENT AIM ĐA KÊNH
 -- ============================================================================
 local HookState = rawget(Env, "__BFSilentState")
 if type(HookState) ~= "table" then
@@ -1921,7 +2187,7 @@ end
 end)()
 
 -- ============================================================================
--- 5. PLAYER ESP (LAZY DRAWING POOL + STREAMING SAFE)
+-- 5. ESP NGƯỜI CHƠI (POOL DRAW TIẾT KIỆM + AN TOÀN VỚI STREAMING)
 -- ============================================================================
 local HasDrawing = (type(Drawing) == "table" and type(Drawing.new) == "function")
 local DrawingOpaqueIsZero = false
@@ -2122,7 +2388,7 @@ local function updateCornerBox(d: { [string]: any }, boxMode: string, x: number,
             if d.CornerOutlines and d.CornerOutlines[i] then d.CornerOutlines[i].Visible = false end
             if d.Corners and d.Corners[i] then d.Corners[i].Visible = false end
         end
-    elseif boxMode == "Corner" then
+    elseif boxMode == "Góc" then
         if d.BoxFill then
             d.BoxFill.Size = Vector2.new(math.max(pw - 2, 1), math.max(ph - 2, 1))
             d.BoxFill.Position = Vector2.new(px + 1, py + 1)
@@ -2260,7 +2526,7 @@ local LeadDotOut = newDraw("Circle", { Filled = true, Radius = 5.0, NumSides = 1
 local LeadDot = newDraw("Circle", { Filled = true, Radius = 3.2, NumSides = 16, Color = Color3.fromRGB(250, 204, 21), Transparency = drawTrans(1.0), ZIndex = 10, Visible = false })
 
 -- ============================================================================
--- 6. TARGETING ENGINE & RUNTIME LOOP
+-- 6. ENGINE TÌM MỤC TIÊU & VÒNG LẶP THỰC THI
 -- ============================================================================
 local function getAimOrigin2D(): Vector2
     local mouseLoc = UserInputService:GetMouseLocation()
@@ -2275,7 +2541,7 @@ end
 
 local function pickAimPart(model: Model, origin2D: Vector2, cam: Camera): BasePart?
     local mode = Config.Silent.TargetPart
-    if mode == "Closest Body" then
+    if mode == "Thân Gần Nhất" then
         local bestP: BasePart? = nil
         local bestD = math.huge
         for _, name in ipairs({ "UpperTorso", "Torso", "HumanoidRootPart", "LowerTorso" }) do
@@ -2354,9 +2620,9 @@ local function evaluateSilentTarget(cam: Camera, origin3D: Vector3, aim2D: Vecto
         end
 
         local score: number
-        if prio == "Closest" then
+        if prio == "Gần Nhất" then
             score = worldDist
-        elseif prio == "Lowest HP" then
+        elseif prio == "Máu Thấp Nhất" then
             score = hum.Health * 100 + worldDist * 0.05
         else
             if onScr and sp.Z > 0.35 then
@@ -2393,9 +2659,9 @@ local function snapCharacterToward(pos: Vector3)
 end
 
 -- ============================================================================
--- 7. COMPACT OBSIDIAN TACTICAL UI (472 x 396 px)
+-- 7. GIAO DIỆN MENU TIẾNG VIỆT (472 x 396 px) — ĐỔI MÀU ĐỎ/ĐEN/TRẮNG + MEO MEO
 -- ============================================================================
-local THEME = {
+local THEME: { [string]: Color3 } = {
     BgMain = Color3.fromRGB(11, 14, 20),
     BgHeader = Color3.fromRGB(15, 19, 27),
     BgCard = Color3.fromRGB(17, 22, 31),
@@ -2407,7 +2673,98 @@ local THEME = {
     TextMuted = Color3.fromRGB(148, 163, 184),
     Success = Color3.fromRGB(52, 211, 153),
     Danger = Color3.fromRGB(239, 68, 68),
+    SafeColor = Color3.fromRGB(56, 189, 248),
 }
+
+-- Bảng màu giao diện: Xanh Dương (mặc định) | Đỏ | Đen | Trắng — chọn theo ý người dùng
+local ThemePresets: { [string]: { [string]: Color3 } } = {
+    ["Xanh Dương"] = {
+        BgMain = Color3.fromRGB(11, 14, 20),
+        BgHeader = Color3.fromRGB(15, 19, 27),
+        BgCard = Color3.fromRGB(17, 22, 31),
+        BgControl = Color3.fromRGB(24, 30, 42),
+        Border = Color3.fromRGB(40, 48, 64),
+        Accent = Color3.fromRGB(56, 189, 248),
+        AccentGlow = Color3.fromRGB(34, 211, 238),
+        TextPrimary = Color3.fromRGB(241, 245, 249),
+        TextMuted = Color3.fromRGB(148, 163, 184),
+        Success = Color3.fromRGB(52, 211, 153),
+        Danger = Color3.fromRGB(239, 68, 68),
+        SafeColor = Color3.fromRGB(56, 189, 248),
+    },
+    ["Đỏ"] = {
+        BgMain = Color3.fromRGB(20, 10, 12),
+        BgHeader = Color3.fromRGB(27, 13, 16),
+        BgCard = Color3.fromRGB(31, 16, 20),
+        BgControl = Color3.fromRGB(46, 22, 28),
+        Border = Color3.fromRGB(94, 38, 46),
+        Accent = Color3.fromRGB(239, 68, 68),
+        AccentGlow = Color3.fromRGB(252, 120, 120),
+        TextPrimary = Color3.fromRGB(255, 235, 235),
+        TextMuted = Color3.fromRGB(214, 160, 166),
+        Success = Color3.fromRGB(52, 211, 153),
+        Danger = Color3.fromRGB(239, 68, 68),
+        SafeColor = Color3.fromRGB(56, 189, 248),
+    },
+    ["Đen"] = {
+        BgMain = Color3.fromRGB(6, 6, 8),
+        BgHeader = Color3.fromRGB(11, 11, 14),
+        BgCard = Color3.fromRGB(15, 15, 18),
+        BgControl = Color3.fromRGB(25, 25, 30),
+        Border = Color3.fromRGB(52, 52, 62),
+        Accent = Color3.fromRGB(235, 235, 245),
+        AccentGlow = Color3.fromRGB(255, 255, 255),
+        TextPrimary = Color3.fromRGB(240, 240, 246),
+        TextMuted = Color3.fromRGB(150, 150, 162),
+        Success = Color3.fromRGB(52, 211, 153),
+        Danger = Color3.fromRGB(239, 68, 68),
+        SafeColor = Color3.fromRGB(120, 200, 255),
+    },
+    ["Trắng"] = {
+        BgMain = Color3.fromRGB(242, 243, 247),
+        BgHeader = Color3.fromRGB(234, 236, 241),
+        BgCard = Color3.fromRGB(248, 249, 252),
+        BgControl = Color3.fromRGB(222, 225, 233),
+        Border = Color3.fromRGB(178, 184, 198),
+        Accent = Color3.fromRGB(37, 99, 235),
+        AccentGlow = Color3.fromRGB(59, 130, 246),
+        TextPrimary = Color3.fromRGB(28, 32, 42),
+        TextMuted = Color3.fromRGB(96, 104, 122),
+        Success = Color3.fromRGB(5, 150, 105),
+        Danger = Color3.fromRGB(220, 38, 38),
+        SafeColor = Color3.fromRGB(2, 132, 199),
+    },
+}
+
+-- Hệ thống đổi màu: ghi lại mọi thành phần gắn màu theme, đổi 1 phát ăn ngay toàn bộ
+local ThemeBindings: { { obj: any, prop: string, key: string } } = {}
+local function bindCol(obj: any, prop: string, key: string)
+    table.insert(ThemeBindings, { obj = obj, prop = prop, key = key })
+    pcall(function() obj[prop] = THEME[key] end)
+    return obj
+end
+
+local RefreshCallbacks: { () -> () } = {}
+local function refreshMenuUI()
+    for _, rf in ipairs(RefreshCallbacks) do
+        rf()
+    end
+end
+
+local function applyTheme(name: string)
+    local preset = ThemePresets[name]
+    if not preset then
+        return
+    end
+    Config.Settings.Theme = name
+    for k, c in pairs(preset) do
+        THEME[k] = c
+    end
+    for _, b in ipairs(ThemeBindings) do
+        pcall(function() b.obj[b.prop] = THEME[b.key] end)
+    end
+    refreshMenuUI()
+end
 
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "DeltaBF_UI"
@@ -2436,7 +2793,7 @@ local function addStroke(p: GuiObject, col: Color3, thick: number, trans: number
 end
 
 local function formatBind(b: BindValue): string
-    if typeof(b) ~= "EnumItem" or b == Enum.KeyCode.Unknown then return "None" end
+    if typeof(b) ~= "EnumItem" or b == Enum.KeyCode.Unknown then return "Không" end
     if b == Enum.UserInputType.MouseButton1 then return "M1" end
     if b == Enum.UserInputType.MouseButton2 then return "M2" end
     if b == Enum.KeyCode.RightControl then return "RCtrl" end
@@ -2453,9 +2810,10 @@ MainWin.BackgroundTransparency = Config.Settings.MenuTransparency
 MainWin.ClipsDescendants = true
 MainWin.Parent = ScreenGui
 addCorner(MainWin, 10)
-addStroke(MainWin, THEME.Border, 1.1, 0.15)
+bindCol(addStroke(MainWin, THEME.Border, 1.1, 0.15), "Color", "Border")
+bindCol(MainWin, "BackgroundColor3", "BgMain")
 
--- Header Bar (38px)
+-- Thanh tiêu đề (38px)
 local Header = Instance.new("Frame")
 Header.Size = UDim2.new(1, 0, 0, 38)
 Header.BackgroundColor3 = THEME.BgHeader
@@ -2463,6 +2821,7 @@ Header.BackgroundTransparency = 0.08
 Header.BorderSizePixel = 0
 Header.Parent = MainWin
 addCorner(Header, 10)
+bindCol(Header, "BackgroundColor3", "BgHeader")
 
 local HeaderFix = Instance.new("Frame")
 HeaderFix.Size = UDim2.new(1, 0, 0, 10)
@@ -2471,6 +2830,7 @@ HeaderFix.BackgroundColor3 = THEME.BgHeader
 HeaderFix.BackgroundTransparency = 0.08
 HeaderFix.BorderSizePixel = 0
 HeaderFix.Parent = Header
+bindCol(HeaderFix, "BackgroundColor3", "BgHeader")
 
 local TitleDot = Instance.new("Frame")
 TitleDot.Size = UDim2.fromOffset(7, 7)
@@ -2479,6 +2839,7 @@ TitleDot.BackgroundColor3 = THEME.Accent
 TitleDot.BorderSizePixel = 0
 TitleDot.Parent = Header
 addCorner(TitleDot, 4)
+bindCol(TitleDot, "BackgroundColor3", "Accent")
 
 local TitleLbl = Instance.new("TextLabel")
 TitleLbl.BackgroundTransparency = 1
@@ -2488,10 +2849,11 @@ TitleLbl.Font = Enum.Font.GothamBold
 TitleLbl.TextSize = 12
 TitleLbl.TextColor3 = THEME.TextPrimary
 TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
-TitleLbl.Text = "MENU PVP · BY DŨNG LÊ"
+TitleLbl.Text = "MENU PVP · DŨNG LÊ"
 TitleLbl.Parent = Header
+bindCol(TitleLbl, "TextColor3", "TextPrimary")
 
--- Tab Pill Switcher (Silent | ESP) right in header
+-- Nút chuyển trang (Aim Ẩn | ESP) nằm ngay trên thanh tiêu đề
 local TabHolder = Instance.new("Frame")
 TabHolder.Position = UDim2.fromOffset(186, 6)
 TabHolder.Size = UDim2.fromOffset(146, 26)
@@ -2499,9 +2861,10 @@ TabHolder.BackgroundColor3 = THEME.BgControl
 TabHolder.BorderSizePixel = 0
 TabHolder.Parent = Header
 addCorner(TabHolder, 6)
-addStroke(TabHolder, THEME.Border, 1, 0.45)
+bindCol(addStroke(TabHolder, THEME.Border, 1, 0.45), "Color", "Border")
+bindCol(TabHolder, "BackgroundColor3", "BgControl")
 
--- Live Stats / Status Badge
+-- Nhãn thống kê sống / trạng thái
 local StatusLbl = Instance.new("TextLabel")
 StatusLbl.BackgroundTransparency = 1
 StatusLbl.Position = UDim2.new(1, -134, 0, 0)
@@ -2512,6 +2875,7 @@ StatusLbl.TextColor3 = THEME.TextMuted
 StatusLbl.TextXAlignment = Enum.TextXAlignment.Right
 StatusLbl.Text = "--ms"
 StatusLbl.Parent = Header
+bindCol(StatusLbl, "TextColor3", "TextMuted")
 
 local MinBtn = Instance.new("TextButton")
 MinBtn.Position = UDim2.new(1, -30, 0, 8)
@@ -2524,8 +2888,10 @@ MinBtn.TextColor3 = THEME.TextMuted
 MinBtn.AutoButtonColor = false
 MinBtn.Parent = Header
 addCorner(MinBtn, 5)
+bindCol(MinBtn, "BackgroundColor3", "BgControl")
+bindCol(MinBtn, "TextColor3", "TextMuted")
 
--- Smooth Dragging on Header
+-- Kéo di chuyển mượt trên thanh tiêu đề
 ;(function()
     local dragging, dragStart, winStart = false, Vector2.zero, MainWin.Position
     Session.Bind(Header.InputBegan, function(inp: InputObject)
@@ -2548,7 +2914,7 @@ addCorner(MinBtn, 5)
     end)
 end)()
 
--- Mini Target Status Strip at bottom (22px)
+-- Dải trạng thái mục tiêu ở dưới (24px) + dòng bản quyền chibi anime
 local FooterBar = Instance.new("Frame")
 FooterBar.Position = UDim2.new(0, 0, 1, -24)
 FooterBar.Size = UDim2.new(1, 0, 0, 24)
@@ -2556,6 +2922,7 @@ FooterBar.BackgroundColor3 = THEME.BgHeader
 FooterBar.BackgroundTransparency = 0.08
 FooterBar.BorderSizePixel = 0
 FooterBar.Parent = MainWin
+bindCol(FooterBar, "BackgroundColor3", "BgHeader")
 
 local FooterBorder = Instance.new("Frame")
 FooterBorder.Size = UDim2.new(1, 0, 0, 1)
@@ -2563,17 +2930,43 @@ FooterBorder.BackgroundColor3 = THEME.Border
 FooterBorder.BackgroundTransparency = 0.35
 FooterBorder.BorderSizePixel = 0
 FooterBorder.Parent = FooterBar
+bindCol(FooterBorder, "BackgroundColor3", "Border")
 
 local TargetStatusLbl = Instance.new("TextLabel")
 TargetStatusLbl.BackgroundTransparency = 1
 TargetStatusLbl.Position = UDim2.fromOffset(10, 0)
-TargetStatusLbl.Size = UDim2.new(1, -110, 1, 0)
+TargetStatusLbl.Size = UDim2.new(1, -320, 1, 0)
 TargetStatusLbl.Font = Enum.Font.GothamMedium
 TargetStatusLbl.TextSize = 10
 TargetStatusLbl.TextColor3 = THEME.TextMuted
 TargetStatusLbl.TextXAlignment = Enum.TextXAlignment.Left
-TargetStatusLbl.Text = "Target: None  |  Standby"
+TargetStatusLbl.TextTruncate = Enum.TextTruncate.AtEnd
+TargetStatusLbl.Text = "Mục Tiêu: Không Có  |  Chờ"
 TargetStatusLbl.Parent = FooterBar
+bindCol(TargetStatusLbl, "TextColor3", "TextMuted")
+
+-- Ảnh chibi anime nam nhỏ xíu đặt cạnh chữ bản quyền của DŨNG LÊ (nhẹ - ngon - xịn)
+local CopyRight = Instance.new("Frame")
+CopyRight.AnchorPoint = Vector2.new(0.5, 0.5)
+CopyRight.Position = UDim2.new(0.5, 8, 0.5, 0)
+CopyRight.Size = UDim2.fromOffset(160, 20)
+CopyRight.BackgroundTransparency = 1
+CopyRight.Parent = FooterBar
+
+local chibiAvatar = buildChibi(CopyRight, 18, true)
+chibiAvatar.Position = UDim2.fromOffset(2, 1)
+
+local CopyRightLbl = Instance.new("TextLabel")
+CopyRightLbl.BackgroundTransparency = 1
+CopyRightLbl.Position = UDim2.fromOffset(24, 0)
+CopyRightLbl.Size = UDim2.fromOffset(136, 20)
+CopyRightLbl.Font = Enum.Font.GothamBold
+CopyRightLbl.TextSize = 9
+CopyRightLbl.TextColor3 = THEME.Accent
+CopyRightLbl.TextXAlignment = Enum.TextXAlignment.Left
+CopyRightLbl.Text = "© Bản Quyền: DŨNG LÊ"
+CopyRightLbl.Parent = CopyRight
+bindCol(CopyRightLbl, "TextColor3", "Accent")
 
 local MenuKeyLbl = Instance.new("TextLabel")
 MenuKeyLbl.BackgroundTransparency = 1
@@ -2583,17 +2976,17 @@ MenuKeyLbl.Font = Enum.Font.Gotham
 MenuKeyLbl.TextSize = 10
 MenuKeyLbl.TextColor3 = THEME.TextMuted
 MenuKeyLbl.TextXAlignment = Enum.TextXAlignment.Right
-MenuKeyLbl.Text = "RCtrl: Hide"
+MenuKeyLbl.Text = "RCtrl: Ẩn Menu"
 MenuKeyLbl.Parent = FooterBar
+bindCol(MenuKeyLbl, "TextColor3", "TextMuted")
 
--- Pages Container
+-- Khung chứa các trang
 local PagesHost = Instance.new("Frame")
 PagesHost.BackgroundTransparency = 1
 PagesHost.Position = UDim2.fromOffset(8, 44)
 PagesHost.Size = UDim2.new(1, -16, 1, -72)
 PagesHost.Parent = MainWin
 
-local RefreshCallbacks: { () -> () } = {}
 local ListeningPicker: { Set: (BindValue) -> (), Refresh: () -> () }? = nil
 
 local function makeColumnCard(parent: Instance, xScale: number, title: string): ScrollingFrame
@@ -2604,7 +2997,8 @@ local function makeColumnCard(parent: Instance, xScale: number, title: string): 
     card.BackgroundTransparency = 0.25
     card.Parent = parent
     addCorner(card, 8)
-    addStroke(card, THEME.Border, 1, 0.35)
+    bindCol(addStroke(card, THEME.Border, 1, 0.35), "Color", "Border")
+    bindCol(card, "BackgroundColor3", "BgCard")
 
     local hdr = Instance.new("TextLabel")
     hdr.BackgroundTransparency = 1
@@ -2616,6 +3010,7 @@ local function makeColumnCard(parent: Instance, xScale: number, title: string): 
     hdr.TextXAlignment = Enum.TextXAlignment.Left
     hdr.Text = title:upper()
     hdr.Parent = card
+    bindCol(hdr, "TextColor3", "Accent")
 
     local scroll = Instance.new("ScrollingFrame")
     scroll.BackgroundTransparency = 1
@@ -2627,6 +3022,7 @@ local function makeColumnCard(parent: Instance, xScale: number, title: string): 
     scroll.ScrollBarImageColor3 = THEME.Border
     scroll.BorderSizePixel = 0
     scroll.Parent = card
+    bindCol(scroll, "ScrollBarImageColor3", "Border")
 
     local lay = Instance.new("UIListLayout")
     lay.Padding = UDim.new(0, 4)
@@ -2675,6 +3071,7 @@ local function addToggle(parent: Instance, label: string, getFn: () -> boolean, 
     knob.BorderSizePixel = 0
     knob.Parent = sw
     addCorner(knob, 5)
+    bindCol(knob, "BackgroundColor3", "TextPrimary")
 
     local function sync(anim: boolean?)
         local on = getFn()
@@ -2714,6 +3111,7 @@ local function addSlider(parent: Instance, label: string, minV: number, maxV: nu
     txt.TextXAlignment = Enum.TextXAlignment.Left
     txt.Text = label
     txt.Parent = wrap
+    bindCol(txt, "TextColor3", "TextMuted")
 
     local valLbl = Instance.new("TextLabel")
     valLbl.BackgroundTransparency = 1
@@ -2724,6 +3122,7 @@ local function addSlider(parent: Instance, label: string, minV: number, maxV: nu
     valLbl.TextColor3 = THEME.Accent
     valLbl.TextXAlignment = Enum.TextXAlignment.Right
     valLbl.Parent = wrap
+    bindCol(valLbl, "TextColor3", "Accent")
 
     local hitbox = Instance.new("TextButton")
     hitbox.Position = UDim2.fromOffset(0, 13)
@@ -2739,6 +3138,7 @@ local function addSlider(parent: Instance, label: string, minV: number, maxV: nu
     track.BackgroundColor3 = THEME.BgControl
     track.Parent = wrap
     addCorner(track, 3)
+    bindCol(track, "BackgroundColor3", "BgControl")
 
     local fill = Instance.new("Frame")
     fill.Size = UDim2.fromScale(0, 1)
@@ -2746,6 +3146,7 @@ local function addSlider(parent: Instance, label: string, minV: number, maxV: nu
     fill.BorderSizePixel = 0
     fill.Parent = track
     addCorner(fill, 3)
+    bindCol(fill, "BackgroundColor3", "Accent")
 
     local function sync()
         local v = math.clamp(getFn(), minV, maxV)
@@ -2757,10 +3158,10 @@ local function addSlider(parent: Instance, label: string, minV: number, maxV: nu
     table.insert(RefreshCallbacks, sync)
 
     local dragging = false
-    local function applyX(px: number)
+    local function applyX(pxNum: number)
         local absX = track.AbsolutePosition.X
         local absW = math.max(track.AbsoluteSize.X, 1)
-        local a = math.clamp((px - absX) / absW, 0, 1)
+        local a = math.clamp((pxNum - absX) / absW, 0, 1)
         local raw = minV + a * (maxV - minV)
         local snapped = math.floor(raw / stepV + 0.5) * stepV
         snapped = math.clamp(snapped, minV, maxV)
@@ -2802,6 +3203,7 @@ local function addCycle(parent: Instance, label: string, options: { string }, ge
     txt.TextXAlignment = Enum.TextXAlignment.Left
     txt.Text = label
     txt.Parent = row
+    bindCol(txt, "TextColor3", "TextMuted")
 
     local btn = Instance.new("TextButton")
     btn.Position = UDim2.new(0.48, 2, 0.5, -9)
@@ -2813,7 +3215,9 @@ local function addCycle(parent: Instance, label: string, options: { string }, ge
     btn.AutoButtonColor = false
     btn.Parent = row
     addCorner(btn, 4)
-    addStroke(btn, THEME.Border, 1, 0.45)
+    bindCol(addStroke(btn, THEME.Border, 1, 0.45), "Color", "Border")
+    bindCol(btn, "BackgroundColor3", "BgControl")
+    bindCol(btn, "TextColor3", "TextPrimary")
 
     local function sync()
         btn.Text = getFn()
@@ -2851,6 +3255,7 @@ local function addKeybind(parent: Instance, label: string, getFn: () -> BindValu
     txt.TextXAlignment = Enum.TextXAlignment.Left
     txt.Text = label
     txt.Parent = row
+    bindCol(txt, "TextColor3", "TextMuted")
 
     local btn = Instance.new("TextButton")
     btn.Position = UDim2.new(0.56, 2, 0.5, -9)
@@ -2862,7 +3267,9 @@ local function addKeybind(parent: Instance, label: string, getFn: () -> BindValu
     btn.AutoButtonColor = false
     btn.Parent = row
     addCorner(btn, 4)
-    addStroke(btn, THEME.Border, 1, 0.45)
+    bindCol(addStroke(btn, THEME.Border, 1, 0.45), "Color", "Border")
+    bindCol(btn, "BackgroundColor3", "BgControl")
+    bindCol(btn, "TextColor3", "Accent")
 
     local function sync()
         btn.Text = formatBind(getFn())
@@ -2879,7 +3286,7 @@ local function addKeybind(parent: Instance, label: string, getFn: () -> BindValu
     end)
 end
 
--- Create 2 Compact Pages: Silent & ESP
+-- Tạo 2 trang gọn: Aim Ẩn & ESP
 local SilentPage = Instance.new("Frame")
 SilentPage.BackgroundTransparency = 1
 SilentPage.Size = UDim2.fromScale(1, 1)
@@ -2892,29 +3299,34 @@ EspPage.Size = UDim2.fromScale(1, 1)
 EspPage.Visible = false
 EspPage.Parent = PagesHost
 
-local function makeTabButton(text: string, xOffset: number, page: Frame)
-    local b = Instance.new("TextButton")
-    b.Position = UDim2.fromOffset(xOffset, 2)
-    b.Size = UDim2.fromOffset(70, 22)
-    b.BackgroundColor3 = page.Visible and THEME.Accent or THEME.BgControl
-    b.BackgroundTransparency = page.Visible and 0.12 or 1
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 11
-    b.TextColor3 = page.Visible and THEME.BgMain or THEME.TextMuted
-    b.Text = text
-    b.AutoButtonColor = false
-    b.Parent = TabHolder
-    addCorner(b, 5)
-    return b
-end
+local TabSilentBtn = Instance.new("TextButton")
+TabSilentBtn.Position = UDim2.fromOffset(2, 2)
+TabSilentBtn.Size = UDim2.fromOffset(70, 22)
+TabSilentBtn.BackgroundColor3 = THEME.Accent
+TabSilentBtn.BackgroundTransparency = 0.12
+TabSilentBtn.Font = Enum.Font.GothamBold
+TabSilentBtn.TextSize = 11
+TabSilentBtn.TextColor3 = THEME.BgMain
+TabSilentBtn.Text = "Aim Ẩn"
+TabSilentBtn.AutoButtonColor = false
+TabSilentBtn.Parent = TabHolder
+addCorner(TabSilentBtn, 5)
 
-local TabSilentBtn = makeTabButton("Silent", 2, SilentPage)
-local TabEspBtn = makeTabButton("ESP", 74, EspPage)
+local TabEspBtn = Instance.new("TextButton")
+TabEspBtn.Position = UDim2.fromOffset(74, 2)
+TabEspBtn.Size = UDim2.fromOffset(70, 22)
+TabEspBtn.BackgroundColor3 = THEME.BgControl
+TabEspBtn.BackgroundTransparency = 1
+TabEspBtn.Font = Enum.Font.GothamBold
+TabEspBtn.TextSize = 11
+TabEspBtn.TextColor3 = THEME.TextMuted
+TabEspBtn.Text = "ESP"
+TabEspBtn.AutoButtonColor = false
+TabEspBtn.Parent = TabHolder
+addCorner(TabEspBtn, 5)
 
-local function selectTab(which: string)
-    local sOn = (which == "Silent")
-    SilentPage.Visible = sOn
-    EspPage.Visible = not sOn
+local function syncTabColors()
+    local sOn = SilentPage.Visible
     TabSilentBtn.BackgroundColor3 = sOn and THEME.Accent or THEME.BgControl
     TabSilentBtn.BackgroundTransparency = sOn and 0.12 or 1
     TabSilentBtn.TextColor3 = sOn and THEME.BgMain or THEME.TextMuted
@@ -2922,22 +3334,24 @@ local function selectTab(which: string)
     TabEspBtn.BackgroundTransparency = (not sOn) and 0.12 or 1
     TabEspBtn.TextColor3 = (not sOn) and THEME.BgMain or THEME.TextMuted
 end
+table.insert(RefreshCallbacks, syncTabColors)
 
-Session.Bind(TabSilentBtn.MouseButton1Click, function() selectTab("Silent") end)
-Session.Bind(TabEspBtn.MouseButton1Click, function() selectTab("ESP") end)
-
-local function refreshMenuUI()
-    for _, rf in ipairs(RefreshCallbacks) do
-        rf()
-    end
+local function selectTab(which: string)
+    local sOn = (which == "Aim Ẩn")
+    SilentPage.Visible = sOn
+    EspPage.Visible = not sOn
+    syncTabColors()
 end
 
--- Populate Tab 1: SILENT (Core + Strong 3D X/Y/Z Prediction)
-local silentLeft = makeColumnCard(SilentPage, 0, "Silent Aim Core")
-addToggle(silentLeft, "Silent Aim", function() return Config.Silent.Enabled end, function(v) Config.Silent.Enabled = v end)
-addCycle(silentLeft, "Mode", { "Always", "Hold", "Toggle" }, function() return Config.Silent.Mode end, function(v) Config.Silent.Mode = v end)
-addKeybind(silentLeft, "Silent Key", function() return Config.Silent.Key end, function(k) Config.Silent.Key = k end)
-addToggle(silentLeft, "Focus 1 Enemy", function() return Config.Silent.FocusOne end, function(v)
+Session.Bind(TabSilentBtn.MouseButton1Click, function() selectTab("Aim Ẩn") end)
+Session.Bind(TabEspBtn.MouseButton1Click, function() selectTab("ESP") end)
+
+-- Nạp nội dung Trang 1: AIM ẨN (lõi + dự đoán 3D X/Y/Z mạnh mẽ)
+local silentLeft = makeColumnCard(SilentPage, 0, "Lõi Aim Ẩn")
+addToggle(silentLeft, "Bật Aim Ẩn (Silent)", function() return Config.Silent.Enabled end, function(v) Config.Silent.Enabled = v end)
+addCycle(silentLeft, "Chế Độ", { "Luôn Bật", "Giữ Phím", "Bật/Tắt" }, function() return Config.Silent.Mode end, function(v) Config.Silent.Mode = v end)
+addKeybind(silentLeft, "Phím Aim Ẩn", function() return Config.Silent.Key end, function(k) Config.Silent.Key = k end)
+addToggle(silentLeft, "Khóa 1 Đối Thủ", function() return Config.Silent.FocusOne end, function(v)
     Config.Silent.FocusOne = v
     if not v then
         FocusedPlayer = nil
@@ -2958,8 +3372,9 @@ do
     txt.TextSize = 11
     txt.TextColor3 = THEME.TextMuted
     txt.TextXAlignment = Enum.TextXAlignment.Left
-    txt.Text = "Focus Target"
+    txt.Text = "Đối Thủ Đang Khóa"
     txt.Parent = row
+    bindCol(txt, "TextColor3", "TextMuted")
 
     local btn = Instance.new("TextButton")
     btn.Position = UDim2.new(0.48, 2, 0.5, -9)
@@ -2972,14 +3387,15 @@ do
     btn.AutoButtonColor = false
     btn.Parent = row
     addCorner(btn, 4)
-    addStroke(btn, THEME.Border, 1, 0.45)
+    bindCol(addStroke(btn, THEME.Border, 1, 0.45), "Color", "Border")
+    bindCol(btn, "BackgroundColor3", "BgControl")
 
     local function syncFocusBtn()
         if FocusedPlayer and FocusedPlayer.Parent == Players then
             btn.Text = FocusedPlayer.DisplayName
             btn.TextColor3 = THEME.Accent
         else
-            btn.Text = Config.Silent.FocusOne and "Auto (Next)" or "Auto"
+            btn.Text = Config.Silent.FocusOne and "Tự Động (Tiếp)" or "Tự Động"
             btn.TextColor3 = Config.Silent.FocusOne and THEME.AccentGlow or THEME.TextPrimary
         end
     end
@@ -3034,61 +3450,62 @@ do
         task.defer(syncFocusBtn)
     end)
 end
-addKeybind(silentLeft, "Focus Key", function() return Config.Silent.FocusKey end, function(k) Config.Silent.FocusKey = k end)
-addToggle(silentLeft, "Safe NPC / Fruit", function() return Config.Silent.SafeInteract end, function(v) Config.Silent.SafeInteract = v end)
-addToggle(silentLeft, "Auto Buso", function() return Config.Silent.AutoBuso end, function(v)
+addKeybind(silentLeft, "Phím Khóa Đối Thủ", function() return Config.Silent.FocusKey end, function(k) Config.Silent.FocusKey = k end)
+addToggle(silentLeft, "Tránh NPC / Trái Cây", function() return Config.Silent.SafeInteract end, function(v) Config.Silent.SafeInteract = v end)
+addToggle(silentLeft, "Tự Động Bật Buso (Haki)", function() return Config.Silent.AutoBuso end, function(v)
     Config.Silent.AutoBuso = v
     if v then
         HookState.ForceBusoNow = true
     end
 end)
-addToggle(silentLeft, "Skills (Z/X/C/V)", function() return Config.Silent.ApplySkills end, function(v) Config.Silent.ApplySkills = v end)
-addToggle(silentLeft, "Guns & M1", function() return Config.Silent.ApplyGunsM1 end, function(v) Config.Silent.ApplyGunsM1 = v end)
-addToggle(silentLeft, "Auto Face on Skill", function() return Config.Silent.AutoFaceCast end, function(v) Config.Silent.AutoFaceCast = v end)
-addCycle(silentLeft, "HitPart", { "Chest", "RootPart", "Closest Body" }, function() return Config.Silent.TargetPart end, function(v) Config.Silent.TargetPart = v end)
-addCycle(silentLeft, "Priority", { "Crosshair", "Closest", "Lowest HP" }, function() return Config.Silent.Priority end, function(v) Config.Silent.Priority = v end)
-addToggle(silentLeft, "Sticky Lock", function() return Config.Silent.StickyLock end, function(v) Config.Silent.StickyLock = v end)
-addToggle(silentLeft, "Team / Ally Check", function() return Config.Silent.TeamCheck end, function(v) Config.Silent.TeamCheck = v end)
-addToggle(silentLeft, "Ignore SafeZone", function() return Config.Silent.IgnoreSafeZone end, function(v) Config.Silent.IgnoreSafeZone = v end)
-addToggle(silentLeft, "Use FOV Circle", function() return Config.Silent.UseFOV end, function(v) Config.Silent.UseFOV = v end)
-addToggle(silentLeft, "Show FOV", function() return Config.Silent.ShowFOV end, function(v) Config.Silent.ShowFOV = v end)
-addToggle(silentLeft, "Show Lead Dot", function() return Config.Silent.ShowLeadLine end, function(v) Config.Silent.ShowLeadLine = v end)
-addSlider(silentLeft, "FOV Radius", 30, 650, 5, "%.0f", function() return Config.Silent.FOV end, function(v) Config.Silent.FOV = v end)
-addSlider(silentLeft, "Max Distance", 150, 3500, 50, "%.0fm", function() return Config.Silent.MaxDistance end, function(v) Config.Silent.MaxDistance = v end)
+addToggle(silentLeft, "Kỹ Năng (Z/X/C/V)", function() return Config.Silent.ApplySkills end, function(v) Config.Silent.ApplySkills = v end)
+addToggle(silentLeft, "Súng & Đòn Thường (M1)", function() return Config.Silent.ApplyGunsM1 end, function(v) Config.Silent.ApplyGunsM1 = v end)
+addToggle(silentLeft, "Tự Động Quay Mặt Khi Đánh", function() return Config.Silent.AutoFaceCast end, function(v) Config.Silent.AutoFaceCast = v end)
+addCycle(silentLeft, "Vùng Ngắm", { "Ngực", "RootPart", "Thân Gần Nhất" }, function() return Config.Silent.TargetPart end, function(v) Config.Silent.TargetPart = v end)
+addCycle(silentLeft, "Ưu Tiên", { "Tâm Ngắm", "Gần Nhất", "Máu Thấp Nhất" }, function() return Config.Silent.Priority end, function(v) Config.Silent.Priority = v end)
+addToggle(silentLeft, "Bám Chặt Mục Tiêu", function() return Config.Silent.StickyLock end, function(v) Config.Silent.StickyLock = v end)
+addToggle(silentLeft, "Tránh Đồng Đội / Đồng Minh", function() return Config.Silent.TeamCheck end, function(v) Config.Silent.TeamCheck = v end)
+addToggle(silentLeft, "Bỏ Qua Vùng An Toàn", function() return Config.Silent.IgnoreSafeZone end, function(v) Config.Silent.IgnoreSafeZone = v end)
+addToggle(silentLeft, "Dùng Vòng FOV", function() return Config.Silent.UseFOV end, function(v) Config.Silent.UseFOV = v end)
+addToggle(silentLeft, "Hiện Vòng FOV", function() return Config.Silent.ShowFOV end, function(v) Config.Silent.ShowFOV = v end)
+addToggle(silentLeft, "Hiện Điểm Dự Đoán", function() return Config.Silent.ShowLeadLine end, function(v) Config.Silent.ShowLeadLine = v end)
+addSlider(silentLeft, "Bán Kính FOV", 30, 650, 5, "%.0f", function() return Config.Silent.FOV end, function(v) Config.Silent.FOV = v end)
+addSlider(silentLeft, "Khoảng Cách Tối Đa", 150, 3500, 50, "%.0fm", function() return Config.Silent.MaxDistance end, function(v) Config.Silent.MaxDistance = v end)
 
-local silentRight = makeColumnCard(SilentPage, 0.5, "3D Prediction (X/Y/Z)")
-addToggle(silentRight, "3D Prediction", function() return Config.Silent.Prediction end, function(v) Config.Silent.Prediction = v end)
-addToggle(silentRight, "Auto Ping Lead", function() return Config.Silent.AutoPing end, function(v) Config.Silent.AutoPing = v end)
-addToggle(silentRight, "Auto Gun Speed", function() return Config.Silent.AutoWeaponSpeed end, function(v) Config.Silent.AutoWeaponSpeed = v end)
-addToggle(silentRight, "Gravity / Air Y", function() return Config.Silent.GravityCompY end, function(v) Config.Silent.GravityCompY = v end)
-addToggle(silentRight, "Accel / Dash Lead", function() return Config.Silent.AccelLead end, function(v) Config.Silent.AccelLead = v end)
-addSlider(silentRight, "Predict X", 0.0, 2.2, 0.01, "%.2fx", function() return Config.Silent.PredX end, function(v) Config.Silent.PredX = v end)
-addSlider(silentRight, "Predict Y", 0.0, 2.2, 0.01, "%.2fx", function() return Config.Silent.PredY end, function(v) Config.Silent.PredY = v end)
-addSlider(silentRight, "Predict Z", 0.0, 2.2, 0.01, "%.2fx", function() return Config.Silent.PredZ end, function(v) Config.Silent.PredZ = v end)
-addSlider(silentRight, "Skill Speed", 100, 1500, 10, "%.0f", function() return Config.Silent.ProjSpeed end, function(v) Config.Silent.ProjSpeed = v end)
-addSlider(silentRight, "Cast Lead (ms)", 0, 260, 1, "%.0fms", function() return Config.Silent.BaseLeadMs end, function(v) Config.Silent.BaseLeadMs = v end)
-addSlider(silentRight, "Hit Chance", 10, 100, 5, "%.0f%%", function() return Config.Silent.HitChance end, function(v) Config.Silent.HitChance = v end)
+local silentRight = makeColumnCard(SilentPage, 0.5, "Dự Đoán 3D (X/Y/Z)")
+addToggle(silentRight, "Dự Đoán 3D", function() return Config.Silent.Prediction end, function(v) Config.Silent.Prediction = v end)
+addToggle(silentRight, "Tự Động Cộng Ping", function() return Config.Silent.AutoPing end, function(v) Config.Silent.AutoPing = v end)
+addToggle(silentRight, "Tự Động Tốc Độ Súng", function() return Config.Silent.AutoWeaponSpeed end, function(v) Config.Silent.AutoWeaponSpeed = v end)
+addToggle(silentRight, "Trọng Lực / Trên Không (Y)", function() return Config.Silent.GravityCompY end, function(v) Config.Silent.GravityCompY = v end)
+addToggle(silentRight, "Gia Tốc / Dash", function() return Config.Silent.AccelLead end, function(v) Config.Silent.AccelLead = v end)
+addSlider(silentRight, "Dự Đoán X", 0.0, 2.2, 0.01, "%.2fx", function() return Config.Silent.PredX end, function(v) Config.Silent.PredX = v end)
+addSlider(silentRight, "Dự Đoán Y", 0.0, 2.2, 0.01, "%.2fx", function() return Config.Silent.PredY end, function(v) Config.Silent.PredY = v end)
+addSlider(silentRight, "Dự Đoán Z", 0.0, 2.2, 0.01, "%.2fx", function() return Config.Silent.PredZ end, function(v) Config.Silent.PredZ = v end)
+addSlider(silentRight, "Tốc Độ Kỹ Năng", 100, 1500, 10, "%.0f", function() return Config.Silent.ProjSpeed end, function(v) Config.Silent.ProjSpeed = v end)
+addSlider(silentRight, "Trễ Cast (ms)", 0, 260, 1, "%.0fms", function() return Config.Silent.BaseLeadMs end, function(v) Config.Silent.BaseLeadMs = v end)
+addSlider(silentRight, "Tỷ Lệ Trúng", 10, 100, 5, "%.0f%%", function() return Config.Silent.HitChance end, function(v) Config.Silent.HitChance = v end)
 
--- Populate Tab 2: ESP (Player Visuals + Compact Controls)
-local espLeft = makeColumnCard(EspPage, 0, "Player Visuals")
-addToggle(espLeft, "Player ESP", function() return Config.ESP.Enabled end, function(v) Config.ESP.Enabled = v end)
-addCycle(espLeft, "Box Style", { "Corner", "2D", "Off" }, function() return Config.ESP.Box end, function(v) Config.ESP.Box = v end)
-addToggle(espLeft, "Chams Highlights", function() return Config.ESP.Highlights end, function(v) Config.ESP.Highlights = v end)
-addToggle(espLeft, "Health Bar", function() return Config.ESP.HealthBar end, function(v) Config.ESP.HealthBar = v end)
-addToggle(espLeft, "Skeleton", function() return Config.ESP.Skeleton end, function(v) Config.ESP.Skeleton = v end)
-addToggle(espLeft, "Tracers", function() return Config.ESP.Tracers end, function(v) Config.ESP.Tracers = v end)
-addToggle(espLeft, "Offscreen Arrows", function() return Config.ESP.Arrows end, function(v) Config.ESP.Arrows = v end)
-addToggle(espLeft, "Hide Allies / Team", function() return Config.ESP.TeamCheck end, function(v) Config.ESP.TeamCheck = v end)
-addSlider(espLeft, "Max Distance", 250, 20000, 250, "%.0f", function() return Config.ESP.MaxDistance end, function(v) Config.ESP.MaxDistance = v end)
+-- Nạp nội dung Trang 2: ESP (hiệu ứng người chơi + điều khiển gọn)
+local espLeft = makeColumnCard(EspPage, 0, "Hiệu Ứng Người Chơi")
+addToggle(espLeft, "ESP Người Chơi", function() return Config.ESP.Enabled end, function(v) Config.ESP.Enabled = v end)
+addCycle(espLeft, "Kiểu Khung", { "Góc", "2D", "Tắt" }, function() return Config.ESP.Box end, function(v) Config.ESP.Box = v end)
+addToggle(espLeft, "Chams (Tô Đậm)", function() return Config.ESP.Highlights end, function(v) Config.ESP.Highlights = v end)
+addToggle(espLeft, "Thanh Máu", function() return Config.ESP.HealthBar end, function(v) Config.ESP.HealthBar = v end)
+addToggle(espLeft, "Khung Xương", function() return Config.ESP.Skeleton end, function(v) Config.ESP.Skeleton = v end)
+addToggle(espLeft, "Đường Tracers", function() return Config.ESP.Tracers end, function(v) Config.ESP.Tracers = v end)
+addToggle(espLeft, "Mũi Tên Ngoài Màn Hình", function() return Config.ESP.Arrows end, function(v) Config.ESP.Arrows = v end)
+addToggle(espLeft, "Ẩn Đồng Đội / Team", function() return Config.ESP.TeamCheck end, function(v) Config.ESP.TeamCheck = v end)
+addSlider(espLeft, "Khoảng Cách Tối Đa", 250, 20000, 250, "%.0f", function() return Config.ESP.MaxDistance end, function(v) Config.ESP.MaxDistance = v end)
 
-local espRight = makeColumnCard(EspPage, 0.5, "Tags & Menu")
-addToggle(espRight, "Name & Level", function() return Config.ESP.NameLevel end, function(v) Config.ESP.NameLevel = v end)
-addToggle(espRight, "Health Text", function() return Config.ESP.HealthText end, function(v) Config.ESP.HealthText = v end)
-addToggle(espRight, "Distance (m)", function() return Config.ESP.Distance end, function(v) Config.ESP.Distance = v end)
-addToggle(espRight, "Bounty / Safe / Ken", function() return Config.ESP.BountyStatus end, function(v) Config.ESP.BountyStatus = v end)
-addToggle(espRight, "Fruit / Tool", function() return Config.ESP.WeaponFruit end, function(v) Config.ESP.WeaponFruit = v end)
-addToggle(espRight, "Show SafeZone", function() return Config.ESP.ShowSafeZone end, function(v) Config.ESP.ShowSafeZone = v end)
-addKeybind(espRight, "Menu Key", function() return Config.Settings.MenuKey end, function(k) Config.Settings.MenuKey = k; MenuKeyLbl.Text = formatBind(k) .. ": Hide" end)
+local espRight = makeColumnCard(EspPage, 0.5, "Nhãn & Menu")
+addToggle(espRight, "Tên & Cấp Độ", function() return Config.ESP.NameLevel end, function(v) Config.ESP.NameLevel = v end)
+addToggle(espRight, "Số Máu", function() return Config.ESP.HealthText end, function(v) Config.ESP.HealthText = v end)
+addToggle(espRight, "Khoảng Cách (m)", function() return Config.ESP.Distance end, function(v) Config.ESP.Distance = v end)
+addToggle(espRight, "Treo / An Toàn / Ken", function() return Config.ESP.BountyStatus end, function(v) Config.ESP.BountyStatus = v end)
+addToggle(espRight, "Trái / Vũ Khí", function() return Config.ESP.WeaponFruit end, function(v) Config.ESP.WeaponFruit = v end)
+addToggle(espRight, "Hiện Vùng An Toàn", function() return Config.ESP.ShowSafeZone end, function(v) Config.ESP.ShowSafeZone = v end)
+addCycle(espRight, "Màu Menu", { "Xanh Dương", "Đỏ", "Đen", "Trắng" }, function() return Config.Settings.Theme end, function(v) applyTheme(v) end)
+addKeybind(espRight, "Phím Mở Menu", function() return Config.Settings.MenuKey end, function(k) Config.Settings.MenuKey = k; MenuKeyLbl.Text = formatBind(k) .. ": Ẩn Menu" end)
 
 local UnloadBtn = Instance.new("TextButton")
 UnloadBtn.Size = UDim2.new(1, 0, 0, 22)
@@ -3096,14 +3513,24 @@ UnloadBtn.BackgroundColor3 = Color3.fromRGB(68, 24, 30)
 UnloadBtn.Font = Enum.Font.GothamBold
 UnloadBtn.TextSize = 10
 UnloadBtn.TextColor3 = Color3.fromRGB(254, 202, 202)
-UnloadBtn.Text = "Unload Script"
+UnloadBtn.Text = "TẮT SCRIPT (Thoát)"
 UnloadBtn.AutoButtonColor = false
 UnloadBtn.Parent = espRight
 addCorner(UnloadBtn, 5)
 addStroke(UnloadBtn, Color3.fromRGB(153, 27, 27), 1, 0.2)
 Session.Bind(UnloadBtn.MouseButton1Click, function() Session.Stop() end)
 
--- Menu Visibility Toggle
+-- Áp dụng màu menu đã lưu (Xanh Dương / Đỏ / Đen / Trắng)
+pcall(function() applyTheme(Config.Settings.Theme) end)
+
+-- Gắn tiếng mèo "meo meo" cho MỌI nút bấm trong menu
+for _, d in ipairs(MainWin:GetDescendants()) do
+    if d:IsA("TextButton") then
+        Session.Bind(d.MouseButton1Click, playMeow)
+    end
+end
+
+-- Bật/tắt hiển thị menu
 local MenuVisible = true
 local function setMenuVisible(vis: boolean)
     MenuVisible = vis
@@ -3112,7 +3539,7 @@ end
 Session.Bind(MinBtn.MouseButton1Click, function() setMenuVisible(false) end)
 
 -- ============================================================================
--- 8. INPUT & MAIN LOOP + POST-CAMERA ESP RENDER STEP
+-- 8. ĐIỀU KHIỂN & VÒNG LẶP CHÍNH + VẼ ESP SAU CAMERA
 -- ============================================================================
 local HitscanRayParams = RaycastParams.new()
 HitscanRayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -3186,7 +3613,7 @@ Session.Bind(UserInputService.InputBegan, function(inp: InputObject, gp: boolean
             return
         end
         if code ~= Enum.KeyCode.Unknown and code == Config.Silent.Key then
-            if Config.Silent.Enabled and Config.Silent.Mode == "Toggle" then
+            if Config.Silent.Enabled and Config.Silent.Mode == "Bật/Tắt" then
                 ToggleStates.Silent = not (ToggleStates.Silent ~= false)
             end
         end
@@ -3522,7 +3949,7 @@ local function detectCursorAndNpcConflict(cam: Camera, aim2D: Vector2, origin3D:
         if MenuVisible and MainWin.Visible and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
             local mp, ms = MainWin.AbsolutePosition, MainWin.AbsoluteSize
             if rawMouse.X >= mp.X and rawMouse.X <= mp.X + ms.X and rawMouse.Y >= mp.Y and rawMouse.Y <= mp.Y + ms.Y then
-                return true, math.huge, "Menu Click"
+                return true, math.huge, "Đang Bấm Menu"
             end
         end
 
@@ -3846,13 +4273,13 @@ Session.Bind(RunService.RenderStepped, function(dt: number)
         local npcYieldPx = (Config.Silent.FocusOne and FocusedPlayer) and 38 or 75
         if targetPlr and Config.Silent.SafeInteract and closestNpcDist <= npcYieldPx and closestNpcDist < (targetScreenDist * 0.85) then
             targetPlr, targetModel, targetPart, predPos = nil, nil, nil, nil
-            blockReason = "NPC Aim"
+            blockReason = "Đang Ngắm NPC"
         end
         StickyTargetPlayer = targetPlr
     else
         StickyTargetPlayer = nil
         if silentOn and not hasCombatTool and lpAlive then
-            blockReason = "No Weapon"
+            blockReason = "Chưa Cầm Vũ Khí"
         end
     end
 
@@ -3980,35 +4407,35 @@ Session.Bind(RunService.RenderStepped, function(dt: number)
         StatusLbl.Text = string.format("%d FPS · %dms", fps, okP and pVal or 0)
         if targetPlr and predPos and lpRoot then
             local distM = math.floor((predPos - lpRoot.Position).Magnitude + 0.5)
-            local safeTxt = (targetModel and BF.IsPlayerInSafeZone(targetPlr, targetModel)) and " [SAFE]" or ""
+            local safeTxt = (targetModel and BF.IsPlayerInSafeZone(targetPlr, targetModel)) and " [AN TOÀN]" or ""
             if Config.Silent.FocusOne and FocusedPlayer == targetPlr then
-                TargetStatusLbl.Text = string.format("FOCUS: %s (%dm)%s", targetPlr.DisplayName, distM, safeTxt)
+                TargetStatusLbl.Text = string.format("KHÓA: %s (%dm)%s", targetPlr.DisplayName, distM, safeTxt)
                 TargetStatusLbl.TextColor3 = THEME.AccentGlow
             else
-                TargetStatusLbl.Text = string.format("Lock: %s (%dm)%s", targetPlr.DisplayName, distM, safeTxt)
+                TargetStatusLbl.Text = string.format("Bám: %s (%dm)%s", targetPlr.DisplayName, distM, safeTxt)
                 TargetStatusLbl.TextColor3 = THEME.Accent
             end
         elseif silentOn then
             if Config.Silent.FocusOne and FocusedPlayer and FocusedPlayer.Parent == Players then
-                if standbyReason == "No Weapon" then
-                    TargetStatusLbl.Text = string.format("FOCUS: %s (Draw Weapon)", FocusedPlayer.DisplayName)
+                if standbyReason == "Chưa Cầm Vũ Khí" then
+                    TargetStatusLbl.Text = string.format("KHÓA: %s (Rút Vũ Khí)", FocusedPlayer.DisplayName)
                     TargetStatusLbl.TextColor3 = THEME.Success
                 else
-                    TargetStatusLbl.Text = string.format("FOCUS: %s (Wait)", FocusedPlayer.DisplayName)
+                    TargetStatusLbl.Text = string.format("KHÓA: %s (Chờ)", FocusedPlayer.DisplayName)
                     TargetStatusLbl.TextColor3 = THEME.AccentGlow
                 end
-            elseif standbyReason == "No Weapon" then
-                TargetStatusLbl.Text = "Silent: ACTIVE (Draw Weapon)"
+            elseif standbyReason == "Chưa Cầm Vũ Khí" then
+                TargetStatusLbl.Text = "Silent: HOẠT ĐỘNG (Rút Vũ Khí)"
                 TargetStatusLbl.TextColor3 = THEME.Success
             elseif standbyReason ~= "" then
-                TargetStatusLbl.Text = string.format("Silent: Safe (%s)", standbyReason)
+                TargetStatusLbl.Text = string.format("Silent: An Toàn (%s)", standbyReason)
                 TargetStatusLbl.TextColor3 = THEME.AccentGlow
             else
-                TargetStatusLbl.Text = "Silent: ACTIVE (No Key Needed)"
+                TargetStatusLbl.Text = "Silent: HOẠT ĐỘNG (Không Cần Phím)"
                 TargetStatusLbl.TextColor3 = THEME.Success
             end
         else
-            TargetStatusLbl.Text = "Silent: Standby"
+            TargetStatusLbl.Text = "Silent: Chờ"
             TargetStatusLbl.TextColor3 = THEME.TextMuted
         end
     end
@@ -4138,10 +4565,10 @@ local function renderPlayerEsp(plr: Player, entry: EspEntry, cam: Camera, vp: Ve
     local fs = Config.Settings.FontSize
 
     if Config.ESP.NameLevel and d.Name then
-        local prefix = (okMeta and lv) and string.format("[Lv.%d] ", lv) or ""
+        local prefix = (okMeta and lv) and string.format("[Cấp %d] ", lv) or ""
         local lockTag = ""
         if Config.Silent.FocusOne and FocusedPlayer == plr then
-            lockTag = "★ [FOCUS] "
+            lockTag = "★ [KHÓA] "
         elseif ActiveLockPlayer == plr then
             lockTag = "★ "
         end
@@ -4169,7 +4596,7 @@ local function renderPlayerEsp(plr: Player, entry: EspEntry, cam: Camera, vp: Ve
     if Config.ESP.BountyStatus and okMeta then
         local stParts: { string } = {}
         if bountyStr ~= "" then table.insert(stParts, bountyStr) end
-        if inSafe then table.insert(stParts, "SAFE") end
+        if inSafe then table.insert(stParts, "AN TOÀN") end
         if kenDodges ~= nil then
             table.insert(stParts, string.format("KEN %d/%d", kenDodges, kenMax or 8))
         end
